@@ -5,3 +5,6 @@ mac-dist/
 *.log
 *.dmg
 *.dmg.blockmap
+*.exe
+*.exe.blockmap
+*.sha256

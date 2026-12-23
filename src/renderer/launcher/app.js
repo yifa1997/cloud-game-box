@@ -15,6 +15,7 @@ const els = {
   diagCount: document.getElementById('diag-count'),
   btnGlobalSettings: document.getElementById('btn-global-settings'),
   gamesGrid: document.getElementById('games-grid'),
+  footerShortcuts: document.getElementById('footer-shortcuts'),
   runtimeMeta: document.getElementById('runtime-meta'),
   drawerBackdrop: document.getElementById('drawer-backdrop'),
   drawerTitle: document.getElementById('drawer-title'),
@@ -51,9 +52,29 @@ function showToast(message) {
   }, 2400);
 }
 
+function getPlatformInfo() {
+  const platform = state.snapshot?.platform || 'darwin';
+  const isMac = platform === 'darwin';
+  return {
+    platform,
+    isMac,
+    osLabel: isMac ? 'macOS' : platform === 'win32' ? 'Windows' : platform,
+    mod: isMac ? '⌥⌘' : 'Ctrl+Alt+',
+    primary: isMac ? '⌘' : 'Ctrl+',
+    altName: isMac ? 'Option' : 'Alt',
+    fullscreenKey: isMac ? '<kbd>⌃⌘F</kbd> / <kbd>F11</kbd>' : '<kbd>F11</kbd>',
+    fileManagerName: isMac ? 'Finder' : '资源管理器',
+    blockedFocusKeys: isMac ? '⌘R / F5 / ⌘H' : 'Ctrl+R / F5',
+    closeQuitKeys: isMac ? '⌘W / ⌘Q' : 'Alt+F4 / 窗口关闭'
+  };
+}
+
 function renderTopStatus() {
   const snap = state.snapshot;
   if (!snap) return;
+
+  const info = getPlatformInfo();
+  document.documentElement.dataset.platform = info.platform;
 
   els.appVersion.textContent = `v${snap.version}`;
   if (snap.powerSaveActive) {
@@ -67,12 +88,21 @@ function renderTopStatus() {
     els.powerPillText.textContent = '防休眠已关闭';
   }
 
-  els.runtimeMeta.textContent = `Chromium ${snap.chromeVersion} · macOS 独立内核`;
+  els.footerShortcuts.innerHTML = `
+    <span>${info.fullscreenKey} 全屏</span>
+    <span><kbd>${info.mod}T</kbd> 置顶</span>
+    <span><kbd>${info.mod}M</kbd> 静音</span>
+    <span><kbd>${info.mod}L</kbd> 专注模式</span>
+    <span><kbd>${info.mod}1~4</kbd> 切换游戏</span>
+  `;
+
+  els.runtimeMeta.textContent = `Chromium ${snap.chromeVersion} · ${info.osLabel} 独立内核`;
 }
 
 function renderGames() {
   const snap = state.snapshot;
   if (!snap) return;
+  const info = getPlatformInfo();
 
   els.gamesGrid.innerHTML = snap.games
     .map((game) => {
@@ -80,7 +110,8 @@ function renderGames() {
       const cfg = game.settings;
       const tags = [];
       if (rt.isRunning) tags.push('<span class="pill pill-running">运行中</span>');
-      if (cfg.uaMode === 'windows') tags.push('<span class="pill pill-win">Win UA</span>');
+      if (info.isMac && cfg.uaMode === 'windows') tags.push('<span class="pill pill-win">Win UA</span>');
+      if (!info.isMac && cfg.uaMode === 'macos') tags.push('<span class="pill pill-win">Mac UA</span>');
       if (rt.isRunning && rt.isMuted) tags.push('<span class="pill pill-muted">已静音</span>');
       if (rt.isRunning && rt.isAlwaysOnTop) tags.push('<span class="pill pill-pinned">置顶中</span>');
 
@@ -90,25 +121,25 @@ function renderGames() {
             class="tool-btn ${rt.isMuted ? 'warn-active' : ''}"
             data-action="mute"
             data-game-id="${game.id}"
-            title="${rt.isMuted ? '取消静音 (⌥⌘M)' : '一键静音 (⌥⌘M)'}"
+            title="${rt.isMuted ? `取消静音 (${info.mod}M)` : `一键静音 (${info.mod}M)`}"
           >${rt.isMuted ? ICONS.volumeOff : ICONS.volumeOn}</button>
           <button
             class="tool-btn ${rt.isAlwaysOnTop ? 'active' : ''}"
             data-action="pin"
             data-game-id="${game.id}"
-            title="${rt.isAlwaysOnTop ? '取消窗口置顶 (⌥⌘T)' : '小窗置顶 (⌥⌘T)'}"
+            title="${rt.isAlwaysOnTop ? `取消窗口置顶 (${info.mod}T)` : `小窗置顶 (${info.mod}T)`}"
           >${ICONS.pin}</button>
           <button
             class="tool-btn ${rt.focusMode ? 'active' : ''}"
             data-action="focus-mode"
             data-game-id="${game.id}"
-            title="${rt.focusMode ? '专注防误触已开启 (⌥⌘L)' : '开启专注防误触 (⌥⌘L)'}"
+            title="${rt.focusMode ? `专注防误触已开启 (${info.mod}L)` : `开启专注防误触 (${info.mod}L)`}"
           >${ICONS.shield}</button>
           <button
             class="tool-btn danger"
             data-action="close"
             data-game-id="${game.id}"
-            title="关闭游戏窗口（按住 Option 点击可跳过确认强制关闭）"
+            title="关闭游戏窗口（按住 ${info.altName} 点击可跳过确认强制关闭）"
           >${ICONS.close}</button>
         `
         : '';
@@ -125,7 +156,7 @@ function renderGames() {
                 <div class="card-title-group">
                   <div class="card-title-row">
                     <span class="card-title">${escapeHtml(game.name)}</span>
-                    <span class="shortcut-hint">⌥⌘${game.shortcutIndex}</span>
+                    <span class="shortcut-hint">${escapeHtml(info.mod)}${game.shortcutIndex}</span>
                   </div>
                   <div class="card-subtitle">${escapeHtml(game.englishName)} · ${escapeHtml(game.publisher)}</div>
                 </div>
@@ -169,6 +200,7 @@ function renderGameDrawer(gameId) {
   const cfg = game.settings;
   const rt = game.runtime;
   const presets = state.snapshot.sizePresets || {};
+  const info = getPlatformInfo();
 
   els.drawerTitle.textContent = `${game.name} · 独立设置`;
   els.drawerSubtitle.textContent = game.url;
@@ -209,7 +241,7 @@ function renderGameDrawer(gameId) {
           >Windows Chrome</button>
         </div>
         <p class="setting-desc">
-          若云游戏提示当前 macOS 浏览器受限或画质/键鼠模式异常，切换为 <strong>Windows Chrome</strong> 将同步伪装 HTTP User-Agent、Client Hints 及 <code>navigator.platform</code>。窗口运行中切换会自动刷新生效。
+          若云游戏提示当前浏览器受限或画质/键鼠模式异常，可切换 <strong>Windows Chrome</strong> 或 <strong>macOS Chrome</strong>，同步伪装 HTTP User-Agent、Client Hints 及 <code>navigator.platform</code>。窗口运行中切换会自动刷新生效。
         </p>
       </div>
     </div>
@@ -220,7 +252,7 @@ function renderGameDrawer(gameId) {
         <div class="setting-row">
           <div class="setting-copy">
             <span class="setting-title">专注防误触模式</span>
-            <span class="setting-desc">屏蔽 ⌘R / F5 / ⌘H 与误返回键，Esc 始终留给游戏</span>
+            <span class="setting-desc">屏蔽 ${info.blockedFocusKeys} 与误返回键，Esc 始终留给游戏</span>
           </div>
           <label class="switch">
             <input type="checkbox" data-drawer-toggle="focusMode" data-game-id="${game.id}" ${cfg.focusMode ? 'checked' : ''} />
@@ -240,7 +272,7 @@ function renderGameDrawer(gameId) {
         <div class="setting-row">
           <div class="setting-copy">
             <span class="setting-title">启动时默认静音</span>
-            <span class="setting-desc">后台排队不打扰，排到后按 ⌥⌘M 恢复声音</span>
+            <span class="setting-desc">后台排队不打扰，排到后按 ${escapeHtml(info.mod)}M 恢复声音</span>
           </div>
           <label class="switch">
             <input type="checkbox" data-drawer-toggle="mutedDefault" data-game-id="${game.id}" ${cfg.mutedDefault ? 'checked' : ''} />
@@ -269,7 +301,7 @@ function renderGameDrawer(gameId) {
         </div>
         <div class="action-grid">${presetButtons}</div>
         <button class="secondary-btn danger-btn" type="button" data-drawer-action="force-close" data-game-id="${game.id}" ${rt.isRunning ? '' : 'disabled'}>
-          强制关闭游戏窗口 (⌥⌘W)
+          强制关闭游戏窗口 (${escapeHtml(info.mod)}W)
         </button>
       </div>
     </div>
@@ -296,6 +328,7 @@ function renderGameDrawer(gameId) {
 
 function renderGlobalDrawer() {
   const g = state.snapshot.globalSettings;
+  const info = getPlatformInfo();
   els.drawerTitle.textContent = '全局设置与快捷键';
   els.drawerSubtitle.textContent = `本地数据目录：${state.snapshot.userDataDir}`;
 
@@ -306,7 +339,7 @@ function renderGlobalDrawer() {
         <div class="setting-row">
           <div class="setting-copy">
             <span class="setting-title">游戏运行时防休眠 / 防熄屏</span>
-            <span class="setting-desc">排队或使用手柄游玩时不触发 macOS 自动息屏断连</span>
+            <span class="setting-desc">排队或使用手柄游玩时不触发系统自动息屏断连</span>
           </div>
           <label class="switch">
             <input type="checkbox" data-global-toggle="preventSleep" ${g.preventSleep ? 'checked' : ''} />
@@ -316,7 +349,7 @@ function renderGlobalDrawer() {
         <div class="setting-row">
           <div class="setting-copy">
             <span class="setting-title">关闭窗口与退出二次确认</span>
-            <span class="setting-desc">防止打本或排队时误按 ⌘W / ⌘Q 导致掉线</span>
+            <span class="setting-desc">防止打本或排队时误按 ${info.closeQuitKeys} 导致掉线</span>
           </div>
           <label class="switch">
             <input type="checkbox" data-global-toggle="confirmClose" ${g.confirmClose ? 'checked' : ''} />
@@ -326,7 +359,7 @@ function renderGlobalDrawer() {
         <div class="setting-row">
           <div class="setting-copy">
             <span class="setting-title">禁用触控板左右滑动返回</span>
-            <span class="setting-desc">防止 macOS 触控板双指轻扫触发网页后退</span>
+            <span class="setting-desc">防止触控板双指轻扫触发网页后退</span>
           </div>
           <label class="switch">
             <input type="checkbox" data-global-toggle="disableTrackpadSwipe" ${g.disableTrackpadSwipe ? 'checked' : ''} />
@@ -336,7 +369,7 @@ function renderGlobalDrawer() {
         <div class="setting-row">
           <div class="setting-copy">
             <span class="setting-title">启动游戏后自动隐藏大厅</span>
-            <span class="setting-desc">随时可通过 ⌥⌘0 或菜单栏重新打开盒子大厅</span>
+            <span class="setting-desc">随时可通过 ${escapeHtml(info.mod)}0 重新打开盒子大厅</span>
           </div>
           <label class="switch">
             <input type="checkbox" data-global-toggle="hideLauncherOnLaunch" ${g.hideLauncherOnLaunch ? 'checked' : ''} />
@@ -347,18 +380,18 @@ function renderGlobalDrawer() {
     </div>
 
     <div class="setting-section">
-      <div class="section-label">macOS 快捷键速查</div>
+      <div class="section-label">${info.osLabel} 快捷键速查</div>
       <div class="setting-card">
         <div class="shortcut-list">
-          <div class="shortcut-item"><span>进入 / 退出原生全屏（Esc 留给游戏）</span><span><kbd>⌃⌘F</kbd> / <kbd>F11</kbd></span></div>
-          <div class="shortcut-item"><span>当前游戏窗口置顶</span><span><kbd>⌥⌘T</kbd></span></div>
-          <div class="shortcut-item"><span>当前游戏一键静音</span><span><kbd>⌥⌘M</kbd></span></div>
-          <div class="shortcut-item"><span>切换专注防误触模式</span><span><kbd>⌥⌘L</kbd></span></div>
-          <div class="shortcut-item"><span>快速启动 / 切到指定游戏</span><span><kbd>⌥⌘1</kbd> ~ <kbd>⌥⌘4</kbd></span></div>
-          <div class="shortcut-item"><span>唤出盒子大厅</span><span><kbd>⌥⌘0</kbd></span></div>
-          <div class="shortcut-item"><span>强制关闭当前游戏</span><span><kbd>⌥⌘W</kbd></span></div>
-          <div class="shortcut-item"><span>强制退出云游戏盒子</span><span><kbd>⌥⌘Q</kbd></span></div>
-          <div class="shortcut-item"><span>调整 / 重置画面缩放</span><span><kbd>⌘+</kbd> / <kbd>⌘-</kbd> / <kbd>⌘0</kbd></span></div>
+          <div class="shortcut-item"><span>进入 / 退出原生全屏（Esc 留给游戏）</span><span>${info.fullscreenKey}</span></div>
+          <div class="shortcut-item"><span>当前游戏窗口置顶</span><span><kbd>${info.mod}T</kbd></span></div>
+          <div class="shortcut-item"><span>当前游戏一键静音</span><span><kbd>${info.mod}M</kbd></span></div>
+          <div class="shortcut-item"><span>切换专注防误触模式</span><span><kbd>${info.mod}L</kbd></span></div>
+          <div class="shortcut-item"><span>快速启动 / 切到指定游戏</span><span><kbd>${info.mod}1</kbd> ~ <kbd>${info.mod}4</kbd></span></div>
+          <div class="shortcut-item"><span>唤出盒子大厅</span><span><kbd>${info.mod}0</kbd></span></div>
+          <div class="shortcut-item"><span>强制关闭当前游戏</span><span><kbd>${info.mod}W</kbd></span></div>
+          <div class="shortcut-item"><span>强制退出云游戏盒子</span><span><kbd>${info.mod}Q</kbd></span></div>
+          <div class="shortcut-item"><span>调整 / 重置画面缩放</span><span><kbd>${info.primary}+</kbd> / <kbd>${info.primary}-</kbd> / <kbd>${info.primary}0</kbd></span></div>
         </div>
       </div>
     </div>
@@ -367,7 +400,7 @@ function renderGlobalDrawer() {
       <div class="section-label">本地数据与故障排查</div>
       <div class="setting-card">
         <div class="action-grid">
-          <button class="secondary-btn" type="button" data-drawer-action="open-data-dir">在 Finder 打开目录</button>
+          <button class="secondary-btn" type="button" data-drawer-action="open-data-dir">在${info.fileManagerName}打开目录</button>
           <button class="secondary-btn" type="button" data-drawer-action="open-log">查看诊断日志文件</button>
         </div>
       </div>

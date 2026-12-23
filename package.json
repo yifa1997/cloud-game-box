@@ -1,7 +1,7 @@
 {
   "name": "cloud-game-box",
   "version": "1.0.0",
-  "description": "macOS 云游戏桌面客户端盒子（支持云·鸣潮、云·原神、云·崩坏：星穹铁道、云·绝区零）",
+  "description": "Windows & macOS 云游戏桌面客户端盒子（支持云·鸣潮、云·原神、云·崩坏：星穹铁道、云·绝区零）",
   "author": "yifa1997",
   "repository": {
     "type": "git",
@@ -15,8 +15,11 @@
   "main": "src/main/main.js",
   "private": true,
   "scripts": {
-    "start": "env -u ELECTRON_RUN_AS_NODE electron .",
+    "start": "node scripts/start-electron.js",
     "test": "node --test test/*.test.js",
+    "dist:win": "electron-builder --win nsis portable --x64 --publish never",
+    "dist:win:nsis": "electron-builder --win nsis --x64 --publish never",
+    "dist:win:portable": "electron-builder --win portable --x64 --publish never",
     "dist:mac": "electron-builder --mac dmg --publish never",
     "dist:mac:arm64": "electron-builder --mac dmg --arm64 --publish never",
     "dist:mac:x64": "electron-builder --mac dmg --x64 --publish never",
@@ -38,6 +41,38 @@
       "assets/**/*",
       "package.json"
     ],
+    "win": {
+      "icon": "assets/icon.ico",
+      "signExecutable": false,
+      "target": [
+        {
+          "target": "nsis",
+          "arch": [
+            "x64"
+          ]
+        },
+        {
+          "target": "portable",
+          "arch": [
+            "x64"
+          ]
+        }
+      ]
+    },
+    "nsis": {
+      "oneClick": false,
+      "perMachine": false,
+      "allowToChangeInstallationDirectory": true,
+      "allowElevation": false,
+      "createDesktopShortcut": true,
+      "createStartMenuShortcut": true,
+      "shortcutName": "云游戏盒子",
+      "deleteAppDataOnUninstall": false,
+      "artifactName": "CloudGameBox-Setup-${version}-win-${arch}.${ext}"
+    },
+    "portable": {
+      "artifactName": "CloudGameBox-Portable-${version}-win-${arch}.${ext}"
+    },
     "mac": {
       "icon": "assets/icon.icns",
       "category": "public.app-category.games",

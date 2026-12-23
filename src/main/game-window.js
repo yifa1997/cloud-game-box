@@ -2,7 +2,7 @@
 
 const path = require('node:path');
 const { app, BrowserWindow, dialog, screen } = require('electron');
-const { getGameById, isHttpsUrl, buildUserAgent } = require('./games');
+const { GAMES, getGameById, isHttpsUrl, buildUserAgent } = require('./games');
 
 const SIZE_PRESETS = {
   compact: { width: 1120, height: 630, label: '1120 × 630 排队小窗' },
@@ -98,16 +98,23 @@ function releasePointerLock(win) {
 }
 
 class GameWindowManager {
-  constructor({ store, sessionManager, chromeVersion, onStateChange, onForceQuit }) {
+  constructor({ store, sessionManager, chromeVersion, onStateChange, onForceQuit, onShowLauncher }) {
     this.store = store;
     this.sessionManager = sessionManager;
     this.chromeVersion = chromeVersion;
     this.onStateChange = onStateChange || (() => {});
     this.onForceQuit = onForceQuit || (() => {});
+    this.onShowLauncher = onShowLauncher || (() => {});
     this.windows = new Map();
     this.contentsToGameId = new Map();
     this.preloadPath = path.join(__dirname, '..', 'preload', 'game-preload.js');
-    this.iconPath = path.join(__dirname, '..', '..', 'assets', 'icon.png');
+    this.iconPath = path.join(
+      __dirname,
+      '..',
+      '..',
+      'assets',
+      process.platform === 'win32' ? 'icon.ico' : 'icon.png'
+    );
   }
 
   releaseAllPointerLocks() {
@@ -165,7 +172,11 @@ class GameWindowManager {
       if (entry.win.isAlwaysOnTop()) tags.push('置顶');
     }
     if (entry.focusMode) tags.push('专注');
-    if (settings && settings.uaMode === 'windows') tags.push('Win UA');
+    if (settings) {
+      const hostIsMac = process.platform === 'darwin';
+      if (hostIsMac && settings.uaMode === 'windows') tags.push('Win UA');
+      if (!hostIsMac && settings.uaMode === 'macos') tags.push('Mac UA');
+    }
     return tags.length > 0 ? `${entry.game.name} · ${tags.join(' / ')}` : entry.game.name;
   }
 
@@ -286,9 +297,14 @@ class GameWindowManager {
       const win = BrowserWindow.fromWebContents(contents);
       if (!win || win.isDestroyed()) return;
 
+      const isMac = process.platform === 'darwin';
       const key = (input.key || '').toLowerCase();
       const code = input.code || '';
-      const hasPrimary = input.meta || input.control;
+      const hasPrimary = isMac ? input.meta : input.control;
+      const hasActionCombo = isMac
+        ? input.meta && input.alt && !input.shift && !input.control
+        : input.control && input.alt && !input.shift && !input.meta;
+      const modLabel = isMac ? '⌥⌘' : 'Ctrl+Alt+';
 
       // F11 toggles native fullscreen; Esc is deliberately untouched so games handle it.
       if (input.key === 'F11') {
@@ -299,8 +315,8 @@ class GameWindowManager {
         return;
       }
 
-      // macOS Option+Command shortcuts use physical key codes because Option alters input.key.
-      if (input.meta && input.alt && !input.shift && !input.control) {
+      // Platform action shortcuts: Option+Command on macOS, Ctrl+Alt on Windows/Linux.
+      if (hasActionCombo) {
         if (code === 'KeyT') {
           if (!input.isAutoRepeat) this.toggleAlwaysOnTop(game.id);
           event.preventDefault();
@@ -326,12 +342,27 @@ class GameWindowManager {
           event.preventDefault();
           return;
         }
+        if (code === 'Digit0') {
+          if (!input.isAutoRepeat) this.onShowLauncher();
+          event.preventDefault();
+          return;
+        }
+        if (/^Digit[1-9]$/.test(code)) {
+          const targetIdx = Number(code.slice(5));
+          const targetGame = GAMES.find((item) => item.shortcutIndex === targetIdx);
+          if (targetGame) {
+            if (!input.isAutoRepeat) this.launchOrFocus(targetGame.id);
+            event.preventDefault();
+            return;
+          }
+        }
       }
 
-      // Block accidental browser back/forward history keys (especially Option/Alt + Arrow).
+      // Block accidental browser back/forward history keys (especially Alt/Option + Arrow).
       if (
         (input.alt && (input.key === 'ArrowLeft' || input.key === 'ArrowRight')) ||
-        (input.meta && (input.key === 'ArrowLeft' || input.key === 'ArrowRight' || key === '[' || key === ']'))
+        (hasPrimary &&
+          (input.key === 'ArrowLeft' || input.key === 'ArrowRight' || key === '[' || key === ']'))
       ) {
         event.preventDefault();
         return;
@@ -354,14 +385,19 @@ class GameWindowManager {
       if (entry.focusMode) {
         if (input.key === 'F5' || (hasPrimary && !input.alt && key === 'r')) {
           if (!input.isAutoRepeat) {
-            this._showToast(entry, '专注防误触已拦截刷新（可按 ⌥⌘L 关闭或从顶部菜单刷新）');
+            this._showToast(
+              entry,
+              isMac
+                ? `专注防误触已拦截刷新（可按 ${modLabel}L 关闭或从顶部菜单刷新）`
+                : `专注防误触已拦截刷新（可按 ${modLabel}L 关闭）`
+            );
           }
           event.preventDefault();
           return;
         }
-        if (input.meta && !input.alt && key === 'h') {
+        if (isMac && input.meta && !input.alt && key === 'h') {
           if (!input.isAutoRepeat) {
-            this._showToast(entry, '专注防误触已拦截隐藏窗口（按 ⌥⌘L 切换）');
+            this._showToast(entry, `专注防误触已拦截隐藏窗口（按 ${modLabel}L 切换）`);
           }
           event.preventDefault();
           return;
@@ -591,10 +627,11 @@ class GameWindowManager {
   toggleMute(gameId) {
     const entry = this.windows.get(gameId);
     if (!entry || entry.win.isDestroyed()) return null;
+    const mod = process.platform === 'darwin' ? '⌥⌘' : 'Ctrl+Alt+';
     const nextMuted = !entry.win.webContents.isAudioMuted();
     entry.win.webContents.setAudioMuted(nextMuted);
     this._syncWindowTitle(entry);
-    this._showToast(entry, nextMuted ? '🔇 已静音（按 ⌥⌘M 恢复声音）' : '🔊 已恢复声音');
+    this._showToast(entry, nextMuted ? `🔇 已静音（按 ${mod}M 恢复声音）` : '🔊 已恢复声音');
     this.onStateChange();
     return nextMuted;
   }
@@ -602,10 +639,11 @@ class GameWindowManager {
   toggleAlwaysOnTop(gameId) {
     const entry = this.windows.get(gameId);
     if (!entry || entry.win.isDestroyed()) return null;
+    const mod = process.platform === 'darwin' ? '⌥⌘' : 'Ctrl+Alt+';
     const nextPinned = !entry.win.isAlwaysOnTop();
     entry.win.setAlwaysOnTop(nextPinned, 'floating');
     this._syncWindowTitle(entry);
-    this._showToast(entry, nextPinned ? '📌 窗口已置顶（按 ⌥⌘T 取消）' : '取消窗口置顶');
+    this._showToast(entry, nextPinned ? `📌 窗口已置顶（按 ${mod}T 取消）` : '取消窗口置顶');
     this.onStateChange();
     return nextPinned;
   }
@@ -624,13 +662,13 @@ class GameWindowManager {
 
     this.store.updateGameSettings(gameId, { focusMode: nextValue });
     if (entry && !entry.win.isDestroyed()) {
+      const blockedKeys =
+        process.platform === 'darwin' ? '⌘R / F5 / ⌘H / 误返回' : 'Ctrl+R / F5 / 误返回';
       entry.focusMode = nextValue;
       this._syncWindowTitle(entry);
       this._showToast(
         entry,
-        nextValue
-          ? '🛡️ 专注防误触已开启（屏蔽 ⌘R / F5 / ⌘H / 误返回）'
-          : '专注防误触已关闭'
+        nextValue ? `🛡️ 专注防误触已开启（屏蔽 ${blockedKeys}）` : '专注防误触已关闭'
       );
     }
     this.onStateChange();
@@ -649,11 +687,12 @@ class GameWindowManager {
   adjustZoom(gameId, delta) {
     const entry = this.windows.get(gameId);
     if (!entry || entry.win.isDestroyed()) return null;
+    const primary = process.platform === 'darwin' ? '⌘' : 'Ctrl+';
     const nextZoom = Math.max(-3, Math.min(3, entry.win.webContents.getZoomLevel() + delta));
     entry.win.webContents.setZoomLevel(nextZoom);
     this.store.updateGameSettings(gameId, { zoomLevel: nextZoom });
     const pct = Math.round(Math.pow(1.2, nextZoom) * 100);
-    this._showToast(entry, `画面缩放：${pct}%（按 ⌘0 重置）`);
+    this._showToast(entry, `画面缩放：${pct}%（按 ${primary}0 重置）`);
     this.onStateChange();
     return nextZoom;
   }

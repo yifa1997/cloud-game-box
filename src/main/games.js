@@ -17,12 +17,11 @@ const GAMES = Object.freeze([
     partition: 'persist:cloudbox-mingchao',
     allowedPermissionDomains: Object.freeze(['kurogames.com']),
     diagnosticsDomains: Object.freeze(['kurogames.com', 'aki-game.com', 'aki-game2.com']),
-    defaultUaMode: 'macos',
     accent: '#38bdf8',
     accentSecondary: '#0284c7',
     badge: '鸣',
     shortcutIndex: 1,
-    tips: '支持指针锁定与按住 Option/Alt 显示指针，Esc 留给游戏不退出全屏'
+    tips: '支持指针锁定与按住 Alt/Option 显示指针，Esc 留给游戏不退出全屏'
   }),
   Object.freeze({
     id: 'genshin',
@@ -33,12 +32,11 @@ const GAMES = Object.freeze([
     partition: 'persist:cloudbox-genshin',
     allowedPermissionDomains: Object.freeze(['mihoyo.com', 'hoyoverse.com']),
     diagnosticsDomains: Object.freeze(['mihoyo.com', 'hoyoverse.com', 'yuanshen.com']),
-    defaultUaMode: 'macos',
     accent: '#f59e0b',
     accentSecondary: '#d97706',
     badge: '原',
     shortcutIndex: 2,
-    tips: '若网页提示浏览器受限，可在设置中一键切换为 Windows Chrome UA 伪装'
+    tips: '若网页提示浏览器受限，可在设置中一键切换 Windows / macOS Chrome UA'
   }),
   Object.freeze({
     id: 'starrail',
@@ -49,7 +47,6 @@ const GAMES = Object.freeze([
     partition: 'persist:cloudbox-starrail',
     allowedPermissionDomains: Object.freeze(['mihoyo.com', 'hoyoverse.com']),
     diagnosticsDomains: Object.freeze(['mihoyo.com', 'hoyoverse.com']),
-    defaultUaMode: 'macos',
     accent: '#818cf8',
     accentSecondary: '#4f46e5',
     badge: '铁',
@@ -65,12 +62,11 @@ const GAMES = Object.freeze([
     partition: 'persist:cloudbox-zzz',
     allowedPermissionDomains: Object.freeze(['mihoyo.com', 'hoyoverse.com']),
     diagnosticsDomains: Object.freeze(['mihoyo.com', 'hoyoverse.com']),
-    defaultUaMode: 'macos',
     accent: '#a3e635',
     accentSecondary: '#65a30d',
     badge: '绝',
     shortcutIndex: 4,
-    tips: '高速动作战斗推荐配合专注防误触与原生全屏，屏蔽触控板误返回'
+    tips: '高速动作战斗推荐配合专注防误触与原生全屏，屏蔽手势与快捷键误返回'
   })
 ]);
 
@@ -117,6 +113,10 @@ function isAllowedGamePermission(game, permission, pageUrl, requestingUrl) {
   } catch {
     return false;
   }
+}
+
+function getDefaultUaMode(platform = process.platform) {
+  return platform === 'darwin' ? 'macos' : 'windows';
 }
 
 function normalizeChromeVersion(chromeVersion) {
@@ -192,6 +192,7 @@ module.exports = {
   isHttpsUrl,
   matchesDomainList,
   isAllowedGamePermission,
+  getDefaultUaMode,
   normalizeChromeVersion,
   getChromeMajorVersion,
   buildUserAgent,

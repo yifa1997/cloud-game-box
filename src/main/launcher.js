@@ -2,14 +2,23 @@
 
 const path = require('node:path');
 const { BrowserWindow } = require('electron');
+const { GAMES } = require('./games');
 
 class LauncherWindowManager {
-  constructor({ onStateChange }) {
+  constructor({ onStateChange, onLaunchGame, onForceQuit }) {
     this.win = null;
     this.onStateChange = onStateChange || (() => {});
+    this.onLaunchGame = onLaunchGame || (() => {});
+    this.onForceQuit = onForceQuit || (() => {});
     this.preloadPath = path.join(__dirname, '..', 'preload', 'launcher-preload.js');
     this.htmlPath = path.join(__dirname, '..', 'renderer', 'launcher', 'index.html');
-    this.iconPath = path.join(__dirname, '..', '..', 'assets', 'icon.png');
+    this.iconPath = path.join(
+      __dirname,
+      '..',
+      '..',
+      'assets',
+      process.platform === 'win32' ? 'icon.ico' : 'icon.png'
+    );
   }
 
   getWindow() {
@@ -34,6 +43,7 @@ class LauncherWindowManager {
       minWidth: 840,
       minHeight: 580,
       show: false,
+      autoHideMenuBar: !isMac,
       backgroundColor: '#0b0f17',
       icon: this.iconPath,
       titleBarStyle: isMac ? 'hiddenInset' : 'default',
@@ -51,6 +61,10 @@ class LauncherWindowManager {
         devTools: true
       }
     });
+
+    if (!isMac) {
+      win.setMenuBarVisibility(false);
+    }
 
     this.win = win;
 
@@ -70,6 +84,27 @@ class LauncherWindowManager {
 
     win.webContents.setWindowOpenHandler(() => ({ action: 'deny' }));
     win.webContents.on('will-navigate', (event) => event.preventDefault());
+
+    if (!isMac) {
+      win.webContents.on('before-input-event', (event, input) => {
+        if (input.type !== 'keyDown' || input.isAutoRepeat) return;
+        if (!input.control || !input.alt || input.shift || input.meta) return;
+        const code = input.code || '';
+        if (code === 'KeyQ') {
+          this.onForceQuit();
+          event.preventDefault();
+          return;
+        }
+        if (/^Digit[1-9]$/.test(code)) {
+          const targetIdx = Number(code.slice(5));
+          const targetGame = GAMES.find((item) => item.shortcutIndex === targetIdx);
+          if (targetGame) {
+            this.onLaunchGame(targetGame.id);
+            event.preventDefault();
+          }
+        }
+      });
+    }
 
     win.loadFile(this.htmlPath);
     return win;

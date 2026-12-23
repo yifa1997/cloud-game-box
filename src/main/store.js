@@ -2,7 +2,7 @@
 
 const fs = require('node:fs');
 const path = require('node:path');
-const { GAMES, getGameById } = require('./games');
+const { GAMES, getGameById, getDefaultUaMode } = require('./games');
 
 const DEFAULT_GLOBAL_SETTINGS = Object.freeze({
   preventSleep: true,
@@ -11,9 +11,13 @@ const DEFAULT_GLOBAL_SETTINGS = Object.freeze({
   disableTrackpadSwipe: true
 });
 
-function createDefaultGameSettings(game) {
+function createDefaultGameSettings(game, defaultUaMode = getDefaultUaMode()) {
+  const resolvedUaMode =
+    game?.defaultUaMode === 'windows' || game?.defaultUaMode === 'macos'
+      ? game.defaultUaMode
+      : defaultUaMode;
   return {
-    uaMode: game?.defaultUaMode === 'windows' ? 'windows' : 'macos',
+    uaMode: resolvedUaMode,
     focusMode: true,
     alwaysOnTopDefault: false,
     mutedDefault: false,
@@ -84,8 +88,9 @@ function sanitizeGameSettings(game, input, base) {
 }
 
 class SettingsStore {
-  constructor(userDataDir) {
+  constructor(userDataDir, options = {}) {
     this.userDataDir = userDataDir;
+    this.defaultUaMode = getDefaultUaMode(options.platform || process.platform);
     this.filePath = path.join(userDataDir, 'settings.json');
     this.data = this._createInitialState();
     this._load();
@@ -94,7 +99,7 @@ class SettingsStore {
   _createInitialState() {
     const games = {};
     for (const game of GAMES) {
-      games[game.id] = createDefaultGameSettings(game);
+      games[game.id] = createDefaultGameSettings(game, this.defaultUaMode);
     }
     return {
       version: 1,
@@ -116,7 +121,7 @@ class SettingsStore {
         this.data.games[game.id] = sanitizeGameSettings(
           game,
           parsedGames[game.id],
-          createDefaultGameSettings(game)
+          createDefaultGameSettings(game, this.defaultUaMode)
         );
       }
     } catch {
@@ -146,7 +151,7 @@ class SettingsStore {
     const game = getGameById(gameId);
     if (!game) return null;
     if (!this.data.games[gameId]) {
-      this.data.games[gameId] = createDefaultGameSettings(game);
+      this.data.games[gameId] = createDefaultGameSettings(game, this.defaultUaMode);
     }
     return {
       ...this.data.games[gameId],

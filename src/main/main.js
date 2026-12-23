@@ -4,11 +4,12 @@ const path = require('node:path');
 const {
   app,
   BrowserWindow,
+  Menu,
   ipcMain,
   powerSaveBlocker,
   shell
 } = require('electron');
-const { GAMES, getGameById, buildUserAgent } = require('./games');
+const { GAMES, getGameById, getDefaultUaMode, buildUserAgent } = require('./games');
 const { SettingsStore } = require('./store');
 const { DiagnosticsLogger } = require('./diagnostics');
 const { SessionManager } = require('./session');
@@ -21,14 +22,19 @@ const { LauncherWindowManager } = require('./launcher');
 const { buildAppMenu } = require('./menu');
 
 const APP_DATA_DIR_NAME = 'CloudGameBox';
+const APP_ID = 'com.local.cloudgamebox.desktop';
 const CHROME_VERSION = process.versions.chrome || '134.0.0.0';
 
 // Set clean standard Chrome UA fallback before creating any windows or login subframes.
 // Avoids Electron's default UA containing the Chinese productName, which breaks official SDKs.
-app.userAgentFallback = buildUserAgent('macos', CHROME_VERSION);
+app.userAgentFallback = buildUserAgent(getDefaultUaMode(process.platform), CHROME_VERSION);
 
-// Dedicated userData folder under ~/Library/Application Support/CloudGameBox
+// Dedicated userData folder under ~/Library/Application Support/CloudGameBox or %APPDATA%\CloudGameBox
 app.setPath('userData', path.join(app.getPath('appData'), APP_DATA_DIR_NAME));
+
+if (process.platform === 'win32') {
+  app.setAppUserModelId(APP_ID);
+}
 
 // Cloud-gaming stability & anti-accidental-navigation Chromium switches
 app.commandLine.appendSwitch('disable-features', 'OverscrollHistoryNavigation');
@@ -156,7 +162,8 @@ function registerIpcHandlers() {
     const gameSettings = gameId ? store.getGameSettings(gameId) : null;
     const globalSettings = store.getGlobalSettings();
     event.returnValue = {
-      uaMode: gameSettings ? gameSettings.uaMode : 'macos',
+      uaMode: gameSettings ? gameSettings.uaMode : getDefaultUaMode(process.platform),
+      hostPlatform: process.platform,
       chromeVersion: CHROME_VERSION,
       disableTrackpadSwipe: globalSettings.disableTrackpadSwipe
     };
@@ -338,11 +345,18 @@ app.whenReady().then(() => {
     sessionManager,
     chromeVersion: CHROME_VERSION,
     onStateChange: handleStateChange,
-    onForceQuit: forceQuitApp
+    onForceQuit: forceQuitApp,
+    onShowLauncher: () => launcherManager.createOrShow()
   });
   launcherManager = new LauncherWindowManager({
-    onStateChange: handleStateChange
+    onStateChange: handleStateChange,
+    onLaunchGame: (gameId) => gameWindowManager.launchOrFocus(gameId),
+    onForceQuit: forceQuitApp
   });
+
+  if (process.platform !== 'darwin') {
+    Menu.setApplicationMenu(null);
+  }
 
   registerIpcHandlers();
   handleStateChange();

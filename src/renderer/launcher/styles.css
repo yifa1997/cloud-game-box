@@ -64,6 +64,12 @@ body {
   flex-shrink: 0;
 }
 
+:root[data-platform="win32"] .titlebar,
+:root[data-platform="linux"] .titlebar {
+  padding-left: 20px;
+  -webkit-app-region: no-drag;
+}
+
 .titlebar-left,
 .titlebar-right {
   display: flex;

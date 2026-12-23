@@ -9,6 +9,7 @@ const path = require('node:path');
 const {
   GAMES,
   getGameById,
+  getDefaultUaMode,
   isHttpsUrl,
   matchesDomainList,
   isAllowedGamePermission,
@@ -147,10 +148,18 @@ test('User-Agent and Client Hints headers cleanly reflect macOS and Windows Chro
   assert.equal(overridden.Accept, '*/*');
 });
 
-test('SettingsStore persists updates atomically and recovers from corrupt JSON', () => {
+test('SettingsStore persists updates atomically, respects host platform default UA, and recovers from corrupt JSON', () => {
   const tmpDir = fs.mkdtempSync(path.join(os.tmpdir(), 'cloudbox-store-'));
+  const winTmpDir = fs.mkdtempSync(path.join(os.tmpdir(), 'cloudbox-store-win-'));
   try {
-    const store = new SettingsStore(tmpDir);
+    assert.equal(getDefaultUaMode('darwin'), 'macos');
+    assert.equal(getDefaultUaMode('win32'), 'windows');
+
+    const winStore = new SettingsStore(winTmpDir, { platform: 'win32' });
+    assert.equal(winStore.getGameSettings('mingchao').uaMode, 'windows');
+    assert.equal(winStore.getGameSettings('genshin').uaMode, 'windows');
+
+    const store = new SettingsStore(tmpDir, { platform: 'darwin' });
     assert.equal(store.getGlobalSettings().preventSleep, true);
     assert.equal(store.getGameSettings('genshin').uaMode, 'macos');
 
@@ -162,7 +171,7 @@ test('SettingsStore persists updates atomically and recovers from corrupt JSON',
       windowBounds: { width: 1280, height: 720, x: 100, y: 80 }
     });
 
-    const reloaded = new SettingsStore(tmpDir);
+    const reloaded = new SettingsStore(tmpDir, { platform: 'darwin' });
     assert.equal(reloaded.getGlobalSettings().preventSleep, false);
     assert.equal(reloaded.getGlobalSettings().hideLauncherOnLaunch, true);
     assert.equal(reloaded.getGameSettings('genshin').uaMode, 'windows');
@@ -178,7 +187,7 @@ test('SettingsStore persists updates atomically and recovers from corrupt JSON',
 
     // Corrupt settings file should recover safely to defaults.
     fs.writeFileSync(path.join(tmpDir, 'settings.json'), '{not-valid-json', 'utf8');
-    const recovered = new SettingsStore(tmpDir);
+    const recovered = new SettingsStore(tmpDir, { platform: 'darwin' });
     assert.equal(recovered.getGlobalSettings().preventSleep, true);
     assert.equal(recovered.getGameSettings('genshin').uaMode, 'macos');
 
@@ -186,6 +195,7 @@ test('SettingsStore persists updates atomically and recovers from corrupt JSON',
     assert.equal(sanitizeBounds({ width: 200, height: 100 }), null);
   } finally {
     fs.rmSync(tmpDir, { recursive: true, force: true });
+    fs.rmSync(winTmpDir, { recursive: true, force: true });
   }
 });
 

@@ -2,14 +2,23 @@
 
 const { ipcRenderer, webFrame } = require('electron');
 
-function buildWindowsSpoofScript(chromeVersion) {
+function buildPlatformSpoofScript(uaMode, chromeVersion) {
   const fullVersion = String(chromeVersion || '134.0.0.0');
   const major = fullVersion.split('.')[0] || '134';
-  const payload = JSON.stringify({ fullVersion, major });
+  const isWindows = uaMode === 'windows';
+  const payload = JSON.stringify({
+    fullVersion,
+    major,
+    navPlatform: isWindows ? 'Win32' : 'MacIntel',
+    oscpu: isWindows ? 'Windows NT 10.0; Win64; x64' : 'Intel Mac OS X 10_15_7',
+    uaDataPlatform: isWindows ? 'Windows' : 'macOS',
+    platformVersion: isWindows ? '15.0.0' : '15.3.0',
+    architecture: isWindows ? 'x86' : 'arm'
+  });
 
   return `(() => {
-    if (window.__cloudGameBoxWinSpoofApplied) return;
-    window.__cloudGameBoxWinSpoofApplied = true;
+    if (window.__cloudGameBoxPlatformSpoofApplied) return;
+    window.__cloudGameBoxPlatformSpoofApplied = true;
     const cfg = ${payload};
     const brands = [
       { brand: 'Chromium', version: cfg.major },
@@ -24,28 +33,28 @@ function buildWindowsSpoofScript(chromeVersion) {
 
     try {
       Object.defineProperty(Navigator.prototype, 'platform', {
-        get: () => 'Win32',
+        get: () => cfg.navPlatform,
         configurable: true
       });
     } catch {}
 
     try {
       Object.defineProperty(Navigator.prototype, 'oscpu', {
-        get: () => 'Windows NT 10.0; Win64; x64',
+        get: () => cfg.oscpu,
         configurable: true
       });
     } catch {}
 
     try {
       const highEntropy = {
-        architecture: 'x86',
+        architecture: cfg.architecture,
         bitness: '64',
         brands,
         fullVersionList,
         mobile: false,
         model: '',
-        platform: 'Windows',
-        platformVersion: '15.0.0',
+        platform: cfg.uaDataPlatform,
+        platformVersion: cfg.platformVersion,
         uaFullVersion: cfg.fullVersion,
         wow64: false
       };
@@ -53,12 +62,12 @@ function buildWindowsSpoofScript(chromeVersion) {
       const fakeUAData = {
         brands: brands.map((item) => ({ ...item })),
         mobile: false,
-        platform: 'Windows',
+        platform: cfg.uaDataPlatform,
         getHighEntropyValues(hints) {
           const result = {
             brands: brands.map((item) => ({ ...item })),
             mobile: false,
-            platform: 'Windows'
+            platform: cfg.uaDataPlatform
           };
           if (Array.isArray(hints)) {
             for (const hint of hints) {
@@ -73,7 +82,7 @@ function buildWindowsSpoofScript(chromeVersion) {
           return {
             brands: brands.map((item) => ({ ...item })),
             mobile: false,
-            platform: 'Windows'
+            platform: cfg.uaDataPlatform
           };
         }
       };
@@ -91,8 +100,16 @@ try {
   if (hints && hints.disableTrackpadSwipe) {
     webFrame.insertCSS('html, body { overscroll-behavior-x: none !important; }');
   }
-  if (hints && hints.uaMode === 'windows') {
-    webFrame.executeJavaScript(buildWindowsSpoofScript(hints.chromeVersion)).catch(() => {});
+  if (hints && (hints.uaMode === 'windows' || hints.uaMode === 'macos')) {
+    const hostPlatform = hints.hostPlatform || process.platform;
+    const needsSpoof =
+      (hints.uaMode === 'windows' && hostPlatform !== 'win32') ||
+      (hints.uaMode === 'macos' && hostPlatform !== 'darwin');
+    if (needsSpoof) {
+      webFrame
+        .executeJavaScript(buildPlatformSpoofScript(hints.uaMode, hints.chromeVersion))
+        .catch(() => {});
+    }
   }
 } catch {
   // Never interfere with game page bootstrap if runtime hints are unavailable.
