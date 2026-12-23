@@ -1,0 +1,116 @@
+<!doctype html>
+<html lang="zh-CN">
+  <head>
+    <meta charset="UTF-8" />
+    <meta
+      http-equiv="Content-Security-Policy"
+      content="default-src 'self'; style-src 'self' 'unsafe-inline'; script-src 'self'; img-src 'self' data:;"
+    />
+    <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+    <title>云游戏盒子</title>
+    <link rel="stylesheet" href="./styles.css" />
+  </head>
+  <body>
+    <div class="app-shell">
+      <header class="titlebar">
+        <div class="titlebar-left">
+          <div class="brand-mark" aria-hidden="true">云</div>
+          <div class="brand-copy">
+            <span class="brand-name">云游戏盒子</span>
+            <span class="brand-version" id="app-version">v1.0.0</span>
+          </div>
+        </div>
+        <div class="titlebar-right">
+          <div class="status-pill" id="power-pill" title="有游戏窗口运行时自动阻止 macOS 熄屏与休眠">
+            <span class="status-dot"></span>
+            <span id="power-pill-text">防休眠待命</span>
+          </div>
+          <button class="icon-chip" id="btn-diagnostics" type="button" title="网络诊断日志">
+            <svg viewBox="0 0 20 20" fill="none" aria-hidden="true">
+              <path
+                d="M3 10h3l2.2-5 3.6 10 2.2-5H17"
+                stroke="currentColor"
+                stroke-width="1.6"
+                stroke-linecap="round"
+                stroke-linejoin="round"
+              />
+            </svg>
+            <span>诊断</span>
+            <span class="chip-count hidden" id="diag-count">0</span>
+          </button>
+          <button class="icon-chip" id="btn-global-settings" type="button" title="全局设置与快捷键">
+            <svg viewBox="0 0 20 20" fill="none" aria-hidden="true">
+              <path
+                d="M10 12.75a2.75 2.75 0 1 0 0-5.5 2.75 2.75 0 0 0 0 5.5Z"
+                stroke="currentColor"
+                stroke-width="1.5"
+              />
+              <path
+                d="M16.2 12.1a1.3 1.3 0 0 0 .26 1.43l.05.05a1.58 1.58 0 1 1-2.23 2.23l-.05-.05a1.3 1.3 0 0 0-1.43-.26 1.3 1.3 0 0 0-.79 1.19v.14a1.58 1.58 0 1 1-3.16 0v-.08a1.3 1.3 0 0 0-.85-1.19 1.3 1.3 0 0 0-1.43.26l-.05.05a1.58 1.58 0 1 1-2.23-2.23l.05-.05a1.3 1.3 0 0 0 .26-1.43 1.3 1.3 0 0 0-1.19-.79h-.14a1.58 1.58 0 1 1 0-3.16h.08a1.3 1.3 0 0 0 1.19-.85 1.3 1.3 0 0 0-.26-1.43l-.05-.05a1.58 1.58 0 1 1 2.23-2.23l.05.05a1.3 1.3 0 0 0 1.43.26h.06a1.3 1.3 0 0 0 .79-1.19v-.14a1.58 1.58 0 1 1 3.16 0v.08a1.3 1.3 0 0 0 .79 1.19 1.3 1.3 0 0 0 1.43-.26l.05-.05a1.58 1.58 0 1 1 2.23 2.23l-.05.05a1.3 1.3 0 0 0-.26 1.43v.06a1.3 1.3 0 0 0 1.19.79h.14a1.58 1.58 0 1 1 0 3.16h-.08a1.3 1.3 0 0 0-1.19.79Z"
+                stroke="currentColor"
+                stroke-width="1.35"
+                stroke-linecap="round"
+                stroke-linejoin="round"
+              />
+            </svg>
+            <span>设置</span>
+          </button>
+        </div>
+      </header>
+
+      <main class="main-content">
+        <section class="hero-strip">
+          <div class="hero-copy">
+            <h1>原生体验的 macOS 云游戏启动器</h1>
+            <p>每个游戏在独立窗口与隔离会话中运行，支持同时多开、指针锁定与全屏防误触。</p>
+          </div>
+          <div class="feature-badges" aria-label="核心优化能力">
+            <span class="feature-badge">Esc 留给游戏</span>
+            <span class="feature-badge">禁触控板误返回</span>
+            <span class="feature-badge">后台不断连</span>
+            <span class="feature-badge">独立会话隔离</span>
+          </div>
+        </section>
+
+        <section class="games-grid" id="games-grid" aria-label="游戏库"></section>
+
+        <footer class="launcher-footer">
+          <div class="footer-shortcuts">
+            <span><kbd>⌃⌘F</kbd> / <kbd>F11</kbd> 全屏</span>
+            <span><kbd>⌥⌘T</kbd> 置顶</span>
+            <span><kbd>⌥⌘M</kbd> 静音</span>
+            <span><kbd>⌥⌘L</kbd> 专注模式</span>
+            <span><kbd>⌥⌘1~4</kbd> 切换游戏</span>
+          </div>
+          <div class="footer-meta" id="runtime-meta">Chromium 内核就绪</div>
+        </footer>
+      </main>
+    </div>
+
+    <div class="drawer-backdrop hidden" id="drawer-backdrop">
+      <aside class="drawer" id="drawer" role="dialog" aria-modal="true" aria-labelledby="drawer-title">
+        <div class="drawer-header">
+          <div>
+            <h2 id="drawer-title">设置</h2>
+            <p class="drawer-subtitle" id="drawer-subtitle"></p>
+          </div>
+          <button class="drawer-close" id="drawer-close" type="button" aria-label="关闭面板">
+            <svg viewBox="0 0 20 20" fill="none">
+              <path
+                d="M5 5l10 10M15 5L5 15"
+                stroke="currentColor"
+                stroke-width="1.7"
+                stroke-linecap="round"
+              />
+            </svg>
+          </button>
+        </div>
+        <div class="drawer-body" id="drawer-body"></div>
+      </aside>
+    </div>
+
+    <div class="toast hidden" id="toast" role="status" aria-live="polite"></div>
+
+    <script src="./app.js"></script>
+  </body>
+</html>

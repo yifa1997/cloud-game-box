@@ -1,0 +1,60 @@
+{
+  "name": "cloud-game-box",
+  "version": "1.0.0",
+  "description": "macOS 云游戏桌面客户端盒子（支持云·鸣潮、云·原神、云·崩坏：星穹铁道、云·绝区零）",
+  "author": "yifa1997",
+  "repository": {
+    "type": "git",
+    "url": "https://github.com/yifa1997/cloud-game-box.git"
+  },
+  "homepage": "https://github.com/yifa1997/cloud-game-box#readme",
+  "bugs": {
+    "url": "https://github.com/yifa1997/cloud-game-box/issues"
+  },
+  "productName": "云游戏盒子",
+  "main": "src/main/main.js",
+  "private": true,
+  "scripts": {
+    "start": "env -u ELECTRON_RUN_AS_NODE electron .",
+    "test": "node --test test/*.test.js",
+    "dist:mac": "electron-builder --mac dmg --publish never",
+    "dist:mac:arm64": "electron-builder --mac dmg --arm64 --publish never",
+    "dist:mac:x64": "electron-builder --mac dmg --x64 --publish never",
+    "dist:mac:dir": "electron-builder --mac dir --arm64 --publish never"
+  },
+  "devDependencies": {
+    "electron": "^45.7.0",
+    "electron-builder": "^26.18.0"
+  },
+  "build": {
+    "appId": "com.local.cloudgamebox.desktop",
+    "productName": "云游戏盒子",
+    "asar": true,
+    "directories": {
+      "output": "dist"
+    },
+    "files": [
+      "src/**/*",
+      "assets/**/*",
+      "package.json"
+    ],
+    "mac": {
+      "icon": "assets/icon.icns",
+      "category": "public.app-category.games",
+      "target": [
+        "dmg"
+      ],
+      "artifactName": "CloudGameBox-${version}-mac-${arch}.${ext}",
+      "minimumSystemVersion": "13.0",
+      "identity": "-",
+      "hardenedRuntime": true,
+      "entitlements": "build/entitlements.mac.plist",
+      "entitlementsInherit": "build/entitlements.mac.plist",
+      "notarize": false
+    },
+    "dmg": {
+      "sign": false
+    }
+  },
+  "license": "MIT"
+}

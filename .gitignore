@@ -1,0 +1,7 @@
+node_modules/
+dist/
+mac-dist/
+.DS_Store
+*.log
+*.dmg
+*.dmg.blockmap
